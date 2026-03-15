@@ -312,6 +312,33 @@ const BG_MAP = {
 export default function App() {
   const { status, data, city, error, load, retry } = useWeather();
 
+  // auto-load on mount using browser geolocation
+  useEffect(() => {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const { latitude: lat, longitude: lon } = coords;
+        try {
+          const res = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`
+          );
+          const geo = await res.json();
+          load({
+            lat, lon,
+            name: geo.city || geo.locality || 'My Location',
+            country: geo.countryName || '',
+            admin1: geo.principalSubdivision || '',
+            countryCode: geo.countryCode || '',
+            displayName: geo.city || geo.locality || 'My Location',
+          });
+        } catch {
+          load({ lat, lon, name: 'My Location', country: '', admin1: '', countryCode: '', displayName: 'My Location' });
+        }
+      },
+      () => {} // permission denied → user searches manually
+    );
+  }, []);
+
   const animation = data ? getWmo(data.current.weatherCode).animation : null;
   const isNight   = data ? !data.current.isDay : false;
   const bgClass   = animation
@@ -329,8 +356,8 @@ export default function App() {
 
         {status === 'idle' && (
           <div className="empty-state">
-            <div className="empty-icon">🌤️</div>
-            <p className="empty-text">Search for a city to see the weather</p>
+            <div className="empty-icon">📍</div>
+            <p className="empty-text">Allow location access or search for a city</p>
           </div>
         )}
 
